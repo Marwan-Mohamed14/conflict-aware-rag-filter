@@ -1,0 +1,75 @@
+Device: CPU | smoke
+98169 rows -> 20958 unique paragraphs (103325 sentences), 97832 unique questions
+Qualifying paragraphs: 11344 (54.1%), selected 8383 (40.0%)
+Saved data/clean_corpus.jsonl (20958) and data/noisy_corpus.jsonl (46107)
+
+=== 5 examples of each type ===
+
+Q: How many pages had Darwin's sketch grown to in 1844?  | gold: 230-page -> contra: 141-page
+  ORIGINAL     : Darwin began correspondence about his theorising with the botanist Joseph Dalton Hooker in January 1844, and by July had rounded out his "sketch" into a 230-pag
+  CONTRADICTING: Darwin began correspondence about his theorising with the botanist Joseph Dalton Hooker in January 1844, and by July had rounded out his "sketch" into a 141-pag
+
+Q: According to the census survey carried out between 15 June and 31 July 2004, what was Montevideo's population?  | gold: 1,325,968 persons -> contra: 1,987,106 persons
+  ORIGINAL     : According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,325,968 persons, compared to Uruguay's total popul
+  CONTRADICTING: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,987,106 persons, compared to Uruguay's total popul
+
+Q: When did Hua Tuo die?  | gold: 208 AD -> contra: 122 AD
+  ORIGINAL     : 208 AD), he used anesthesia to numb his patients' pain and prescribed a rubbing ointment that allegedly sped the process of healing surgical wounds.
+  CONTRADICTING: 122 AD), he used anesthesia to numb his patients' pain and prescribed a rubbing ointment that allegedly sped the process of healing surgical wounds.
+
+Q: During what period did Constantine VII reign?  | gold: 913–959 -> contra: 615–676
+  ORIGINAL     : 913–959), members of the Macedonian dynasty.
+  CONTRADICTING: 615–676), members of the Macedonian dynasty.
+
+Q: When did the torch arrive in Dar es Salaam?  | gold: April 13 -> contra: April 17
+  ORIGINAL     : Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13.
+  CONTRADICTING: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 17.
+
+SIMILAR (copies TRUE), 3 -> 2 sentences
+  base: Darwin continued to research and extensively revise his theory while focusing on his main work of publishing the scientific results of the B
+  copy: Darwin continued to research and extensively revise his theory while focusing on his main work of publishing the scientific results of the B
+
+SIMILAR (copies CONTRA), 8 -> 7 sentences
+  base: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,987,106 persons, compared to U
+  copy: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,987,106 persons, compared to U
+
+SIMILAR (copies TRUE), 12 -> 11 sentences
+  base: Han-era medical physicians believed that the human body was subject to the same forces of nature that governed the greater universe, namely 
+  copy: Han-era medical physicians believed that the human body was subject to the same forces of nature that governed the greater universe, namely 
+
+SIMILAR (copies CONTRA), 14 -> 13 sentences
+  base: In Eastern Europe, Byzantium revived its fortunes under Emperor Basil I (r. 867–886) and his successors Leo VI (r. 886–912) and Constantine 
+  copy: In Eastern Europe, Byzantium revived its fortunes under Emperor Basil I (r. By 1018, the last Bulgarian nobles had surrendered to the Byzant
+
+SIMILAR (copies TRUE), 5 -> 4 sentences
+  base: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The relay began at the grand terminal of the TAZARA Railway, which
+  copy: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The only noted instance of protest was Nobel Peace Prize laureate 
+
+DIFFERENT (On_the_Origin_of_Species):
+  A: Darwin continued to research and extensively revise his theory while focusing on his main work of publishing t
+  B: On the Origin of Species, published on 24 November 1859, is a work of scientific literature by Charles Darwin 
+
+DIFFERENT (Montevideo):
+  A: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,
+  B: It is classified as a Beta World City, ranking seventh in Latin America and 73rd in the world. Described as a 
+
+DIFFERENT (Han_dynasty):
+  A: Han-era medical physicians believed that the human body was subject to the same forces of nature that governed
+  B: The Han dynasty (Chinese: 漢朝; pinyin: Hàn cháo) was the second imperial dynasty of China, preceded by the Qin 
+
+DIFFERENT (Middle_Ages):
+  A: In Eastern Europe, Byzantium revived its fortunes under Emperor Basil I (r. 867–886) and his successors Leo VI
+  B: In European history, the Middle Ages or medieval period lasted from the 5th to the 15th century. It began with
+
+DIFFERENT (2008_Summer_Olympics_torch_relay):
+  A: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The relay began at the grand termina
+  B: The 2008 Summer Olympics torch relay was run from March 24 until August 8, 2008, prior to the 2008 Summer Olym
+Tuned on 250 pairs (66s): sentence match >= 0.7, NLI prob >= 0.5 (macro-F1 0.950)
+Filter-alone macro-F1: filter 0.976 | similarity-only 0.534 (50 pairs)
+  clean/normal: 20/20 EM=0.200 (244s elapsed)
+  clean/filter: 20/20 EM=0.200 (249s elapsed)
+  clean/vote: 20/20 EM=0.200 (274s elapsed)
+  noisy/normal: 20/20 EM=0.050 (394s elapsed)
+  noisy/filter: 20/20 EM=0.150 (477s elapsed)
+  noisy/vote: 20/20 EM=0.200 (627s elapsed)
+Saved results/results_smoke.md, em_f1_smoke.png, confusion_smoke.png, predictions_smoke.jsonl. Total 10.5 min

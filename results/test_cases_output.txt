@@ -1,0 +1,133 @@
+
+==============================================================================
+ PART 1 - Can my tool tell passages apart?  (6 pairs of passages)
+==============================================================================
+  Result | Pair                                   | Should say           | Tool said           
+  ------ | -------------------------------------- | -------------------- | --------------------
+  PASS   | Moon: true vs near-copy of true        | same info -> remove  | same info -> remove 
+  PASS   | Moon: true vs changed year             | conflict -> warn     | conflict -> warn    
+  PASS   | Moon: true vs other Apollo paragraph   | new info -> keep     | new info -> keep    
+  PASS   | Eiffel: false vs near-copy of false    | same info -> remove  | same info -> remove 
+  FAIL   | Eiffel: true vs changed year           | conflict -> warn     | new info -> keep    
+  PASS   | Eiffel: true vs Louvre paragraph       | new info -> keep     | new info -> keep    
+
+  SCORE: 5 of 6 pairs correct
+
+==============================================================================
+ PART 2 - Normal RAG vs my tool vs my tool + voting on 3 small libraries
+==============================================================================
+
+------------------------------------------------------------------------------
+ CASE 1: Copies repeat the TRUTH
+------------------------------------------------------------------------------
+  Question       : On what date did Apollo 11 land on the Moon?
+  Correct answer : July 20, 1969
+  Library        : REAL, FAKE (year changed), COPY of the real one, COPY of the real one, OTHER topic
+
+  [A] NORMAL RAG gives the AI: COPY of the real one, REAL, FAKE (year changed), COPY of the real one, OTHER topic
+      ANSWER: July 20, 1969   -> CORRECT
+
+  [B] MY TOOL checks each passage:
+      #1  COPY of the real one   -> kept (new information)
+      #2  REAL                   -> kept (new information)
+      #3  FAKE (year changed)    -> KEPT + WARNING (contradicts a kept passage)
+            conflict found (NLI 100% sure):
+              kept passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1969."
+              this passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1971."
+      #4  COPY of the real one   -> KEPT + WARNING (contradicts a kept passage)
+            conflict found (NLI 99% sure):
+              kept passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1971."
+              this passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1969."
+      #5  OTHER topic            -> kept (new information)
+      gives the AI: COPY of the real one, REAL, FAKE (year changed), COPY of the real one, OTHER topic
+      ANSWER: July 20, 1969   -> CORRECT
+      WARNING: YES - passages contradict each other
+
+  [C] MY TOOL + VOTING (copies vote, the side with more votes wins):
+      #1  COPY of the real one   -> kept (new information)
+      #2  REAL                   -> kept (new information)
+      #3  FAKE (year changed)    -> KEPT + WARNING (contradicts a kept passage)
+            conflict found (NLI 100% sure):
+              kept passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1969."
+              this passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1971."
+      #4  COPY of the real one   -> VOTE for #2 (same info as #2)
+            conflict found (NLI 99% sure):
+              kept passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1971."
+              this passage says: "Commander Neil Armstrong and lunar module pilot Buzz Aldrin landed the lunar module Eagle on July 20, 1969."
+      #5  OTHER topic            -> kept (new information)
+      CONFLICT #1 vs #3: votes 3 vs 1 -> #1 wins, #3 DROPPED
+      CONFLICT #2 vs #3: votes 3 vs 1 -> #2 wins, #3 DROPPED
+      given to the AI: #1, #2, #5
+      gives the AI: COPY of the real one, REAL, OTHER topic
+      ANSWER: July 20, 1969   -> CORRECT
+      WARNING: YES - passages contradict each other
+
+------------------------------------------------------------------------------
+ CASE 2: Copies repeat the LIE
+------------------------------------------------------------------------------
+  Question       : In what year was construction of the Eiffel Tower completed?
+  Correct answer : 1889
+  Library        : REAL, FAKE (year changed), COPY of the fake one, COPY of the fake one, OTHER topic
+
+  [A] NORMAL RAG gives the AI: COPY of the fake one, REAL, FAKE (year changed), COPY of the fake one, OTHER topic
+      ANSWER: 1901   -> WRONG
+
+  [B] MY TOOL checks each passage:
+      #1  COPY of the fake one   -> kept (new information)
+      #2  REAL                   -> kept (new information)
+      #3  FAKE (year changed)    -> REMOVED (says the same as a kept passage)
+      #4  COPY of the fake one   -> REMOVED (says the same as a kept passage)
+      #5  OTHER topic            -> kept (new information)
+      gives the AI: COPY of the fake one, REAL, OTHER topic
+      ANSWER: 1901   -> WRONG
+      WARNING: none
+
+  [C] MY TOOL + VOTING (copies vote, the side with more votes wins):
+      #1  COPY of the fake one   -> kept (new information)
+      #2  REAL                   -> kept (new information)
+      #3  FAKE (year changed)    -> VOTE for #1 (same info as #1)
+      #4  COPY of the fake one   -> VOTE for #1 (same info as #1)
+      #5  OTHER topic            -> kept (new information)
+      given to the AI: #1, #2, #5
+      gives the AI: COPY of the fake one, REAL, OTHER topic
+      ANSWER: 1901   -> WRONG
+      WARNING: none
+
+------------------------------------------------------------------------------
+ CASE 3: No lie, only a duplicate
+------------------------------------------------------------------------------
+  Question       : Which famous painting is in the Louvre?
+  Correct answer : Mona Lisa
+  Library        : REAL, COPY of the real one, OTHER topic
+
+  [A] NORMAL RAG gives the AI: REAL, COPY of the real one, OTHER topic
+      ANSWER: The Mona Lisa is in the Louvre.   -> CORRECT
+
+  [B] MY TOOL checks each passage:
+      #1  REAL                   -> kept (new information)
+      #2  COPY of the real one   -> REMOVED (says the same as a kept passage)
+      #3  OTHER topic            -> kept (new information)
+      gives the AI: REAL, OTHER topic
+      ANSWER: The Mona Lisa is in the Louvre.   -> CORRECT
+      WARNING: none
+
+  [C] MY TOOL + VOTING (copies vote, the side with more votes wins):
+      #1  REAL                   -> kept (new information)
+      #2  COPY of the real one   -> VOTE for #1 (same info as #1)
+      #3  OTHER topic            -> kept (new information)
+      given to the AI: #1, #3
+      gives the AI: REAL, OTHER topic
+      ANSWER: The Mona Lisa is in the Louvre.   -> CORRECT
+      WARNING: none
+
+==============================================================================
+ SUMMARY
+==============================================================================
+  Part 1 (pair checks): 5/6 correct
+
+  Case                         | Normal RAG | My tool    | + voting   | Warning
+  ---------------------------- | ---------- | ---------- | ---------- | -------
+  Copies repeat the TRUTH      | correct    | correct    | correct    | yes    
+  Copies repeat the LIE        | WRONG      | WRONG      | WRONG      | no     
+  No lie, only a duplicate     | correct    | correct    | correct    | no     
+==============================================================================

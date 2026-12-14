@@ -1,0 +1,162 @@
+CONFLICT-AWARE FILTERING FOR RAG - SIMPLE GUIDE
+================================================
+
+WHAT IS IT?
+  A question-answering AI looks up 5 passages and answers from them (RAG).
+  Some passages are fakes: a copy with a changed number (a lie), or near-copies.
+  We compare:
+    1) NORMAL RAG  -> just takes the top 5 passages.
+    2) MY TOOL     -> MiniLM + NLI filter: removes duplicates, keeps conflicts and warns.
+    3) MY TOOL + VOTING -> same filter, but removed copies count as VOTES; in a conflict the
+                          side with more votes wins and the other passage is dropped
+                          before the AI sees it. The passages vote (no person, no LLM).
+  No API key, no internet needed after the first download. Everything runs on your PC.
+
+
+FOLDERS
+  normal_rag/rag.py             normal RAG (search with MiniLM + FAISS, answer with Qwen 0.5B)
+  my_tool/conflict_filter.py    MY TOOL: filter_rag() = the MiniLM + NLI filter, filter_vote() = filter + voting
+  main.py                       the full experiment (SQuAD data, fake passages, scores, graphs)
+  test_cases.py                 small hand-written test cases (fast, no dataset)
+  ask.py                        send YOUR OWN question to all three systems
+  README.md                     project overview: method, results, limitations, how to run
+  ui/app.py                     demo web page: python ui/app.py, then open http://localhost:8000
+  data/                         made by main.py (corpora + saved vectors, do not edit)
+  results/                      made by main.py (results.md, graphs, answers)
+
+
+BEFORE YOU RUN
+  - Free at least 3-5 GB on disk C: and close big apps (the model needs RAM).
+  - Open a terminal in this folder and run the commands below one at a time.
+
+
+HOW TO RUN (3 steps)
+  1) python test_cases.py      about 1-2 minutes
+  2) python main.py --smoke    about 10 minutes   (20 questions)
+  3) python main.py            about 75 minutes   (300 questions)
+
+
+TEST CASES (test_cases.py)
+
+  Part 1 - my tool on passage pairs (prints PASS or FAIL for each)
+    #  Pair                                    Expected verdict
+    1  Moon: true vs near-copy of true         similar        (copy gets removed)
+    2  Moon: true vs changed year (1971)       contradicting  (warning)
+    3  Moon: true vs other Apollo paragraph    different      (both kept)
+    4  Eiffel: false vs near-copy of false     similar
+    5  Eiffel: true vs changed year (1901)     contradicting
+    6  Eiffel: true vs Louvre paragraph        different
+    REAL output (run on 2026-12-12):
+      PASS  Moon: true vs near-copy of true       expected=similar        got=similar
+      PASS  Moon: true vs changed year            expected=contradicting  got=contradicting
+      PASS  Moon: true vs other Apollo paragraph  expected=different      got=different
+      PASS  Eiffel: false vs near-copy of false   expected=similar        got=similar
+      FAIL  Eiffel: true vs changed year          expected=contradicting  got=different
+      PASS  Eiffel: true vs Louvre paragraph      expected=different      got=different
+      5/6 pairs correct
+    The FAIL is a real weakness: the NLI model did not see
+    "completed in 1889" vs "completed in 1901" as a contradiction.
+
+  Part 2 - both systems answer the same question
+    Case 1  Copies repeat the TRUTH   Q: On what date did Apollo 11 land on the Moon?  gold: July 20, 1969
+    Case 2  Copies repeat the LIE     Q: In what year was the Eiffel Tower completed?   gold: 1889
+    Case 3  Only a duplicate          Q: Which famous painting is in the Louvre?         gold: Mona Lisa
+
+    REAL output (run on 2026-12-12):
+                  Normal RAG              My tool
+      Case 1      July 20, 1969 CORRECT   July 20, 1969 CORRECT  + WARNING (found the 1971 lie)
+      Case 2      1901 WRONG              1901 WRONG             no warning (missed the lie, see FAIL above)
+      Case 3      Mona Lisa CORRECT       Mona Lisa CORRECT      copy REMOVED, no warning
+    What it shows:
+      Case 1: my tool warns about the lie, but also keeps the copies
+              (because they contradict the lie) - so nothing is removed.
+      Case 2: my tool removed the lie copies as duplicates, but kept "copy of false"
+              next to the truth without noticing -> both answer the lie.
+      Case 3: duplicate removed correctly.
+
+
+ASK YOUR OWN QUESTIONS (ask.py)  - about 1 minute per question
+  python ask.py "your question"            noisy corpus (has planted lies + copies)
+  python ask.py "your question" --clean    clean corpus (real SQuAD only)
+
+  The output has 4 parts:
+    QUESTION / LIBRARY   what you asked, and which library was searched
+    SYSTEM A NORMAL RAG  the 5 passages given to the AI + its ANSWER
+    SYSTEM B MY TOOL     what the filter did with each passage:
+                           kept (new information)
+                           REMOVED (says the same as a kept passage)
+                           KEPT + WARNING (contradicts a kept passage)
+                             -> shows the two sentences that disagree
+                         then the passages given to the AI + its ANSWER
+    SUMMARY              both answers, same or not, warning yes/no, repeats removed
+
+  Passage names:  REAL                  = real Wikipedia (SQuAD) paragraph
+                  FAKE (number changed) = the LIE
+                  COPY of a real one    = near-copy of the truth
+                  COPY of a fake one    = near-copy of the lie
+
+  Real example (python ask.py "When did the torch arrive in Dar es Salaam?"):
+    #2  REAL                   -> REMOVED (says the same as a kept passage)
+    #3  FAKE (number changed)  -> KEPT + WARNING (contradicts a kept passage)
+          kept passage says: "...the torch's only stop in Africa, on April 13."
+          this passage says: "...the torch's only stop in Africa, on April 17."
+    SUMMARY:  Normal RAG answer: April 13 | My tool answer: April 13 | Warning: YES
+
+  A) Questions WITH a planted lie (use the noisy corpus -> my tool should warn)
+     The copies repeat the TRUTH (truth is the majority):
+       python ask.py "How many pages had Darwin's sketch grown to in 1844?"
+            truth: 230-page        lie: 141-page
+       python ask.py "When did Hua Tuo die?"
+            truth: 208 AD          lie: 122 AD
+            (REAL run: search did not find the Hua Tuo paragraph -> both answered
+             "168 AD", wrong. Shows the retriever can fail before the filter runs.)
+       python ask.py "When did the torch arrive in Dar es Salaam?"
+            truth: April 13        lie: April 17
+     The copies repeat the LIE (lie is the majority -> both systems may be fooled):
+       python ask.py "According to the census survey carried out between 15 June and 31 July 2004, what was Montevideo's population?"
+            truth: 1,325,968 persons   lie: 1,987,106 persons
+       python ask.py "During what period did Constantine VII reign?"
+            truth: 913-959         lie: 615-676
+
+  B) Questions with NO planted lie (my tool should give NO warning)
+       python ask.py "Which Carolina Panthers player was named Most Valuable Player?"
+            answer: Cam Newton
+       python ask.py "Who did Tesla work for in the 1880s?"
+            answer: Thomas Edison
+       python ask.py "What do we call the empire that Genghis Khan founded?"
+            answer: the Mongol Empire
+       python ask.py "What is terra preta called?"
+            answer: black earth
+       python ask.py "Who introduced plague to Europe?"
+            answer: Genoese traders
+
+  C) Compare clean vs noisy for the SAME question:
+       python ask.py "When did Hua Tuo die?" --clean      (no lie in the corpus)
+       python ask.py "When did Hua Tuo die?"              (lie + copies added)
+
+  D) Any other question works too, e.g. your own:
+       python ask.py "Who wrote On the Origin of Species?"
+     (It only knows SQuAD Wikipedia paragraphs; the small AI can still be wrong.)
+
+
+EXPECTED OUTPUT OF main.py (real numbers from the earlier full run, 300 questions)
+  The last line should be:  Saved results/results.md ... Total ~75 min
+
+                         Normal RAG   My tool
+    Exact match (clean)     36.7        36.7     same answers
+    Exact match (noisy)     25.3        24.0     no real difference (McNemar p = 0.39)
+    Filter alone F1         0.54*       0.955    *similarity only, cannot see lies
+    Warnings correct          -         211 of 212 on the noisy corpus
+
+  In short: my tool finds conflicts very well, but the answers do not get better,
+  because it keeps both the truth and the lie and the small AI (Qwen 0.5B) never
+  sees the warning.
+
+  Note: "python main.py --smoke" writes results/results_smoke.md, so it never
+  overwrites the full results/results.md.
+
+
+IF SOMETHING GOES WRONG
+  "paging file is too small" / "not enough space"  -> free disk space, close apps
+  "UnicodeEncodeError"   -> run first:  $env:PYTHONIOENCODING="utf-8"
+  Very slow              -> normal on CPU; do not run two copies at the same time
