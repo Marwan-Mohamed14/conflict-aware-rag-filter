@@ -7,11 +7,17 @@ Goes through the top 20 in rank order until 5 passages are kept:
       otherwise                                             -> keep
 filter_vote() adds VOTING on top: removed copies count as votes, and in a conflict the side
 with more votes wins (the other side is dropped before the LLM sees it)."""
+import os, json
 from sentence_transformers import CrossEncoder
 from normal_rag.rag import split_sents, embed, KEEP
 
 PARA_SIM, COVER = 0.6, 0.8
-P = {"match": 0.8, "nli": 0.5}   # tuned values from the full run (main.py re-tunes and passes its own)
+# thresholds: the values main.py tuned last (data/tuned_params.json), else the smoke-run choice.
+# main.py itself always passes its own freshly tuned P.
+P = {"match": 0.7, "nli": 0.5}
+_TUNED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "tuned_params.json")
+if os.path.exists(_TUNED):
+    with open(_TUNED, encoding="utf-8") as f: P = json.load(f)
 
 nli = CrossEncoder("cross-encoder/nli-deberta-v3-base", device="cpu")
 lab = {v.lower(): int(k) for k, v in nli.model.config.id2label.items()}   # label order from config

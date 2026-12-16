@@ -21,32 +21,40 @@ changed), the top-*k* fills up with repeated or contradicting text:
 
 ## 2. Method
 
-Three systems are compared. All share the same retriever, the same prompt and the same LLM.
+Four systems are compared. All share the same retriever, the same prompt and the same LLM.
 
 | System | What it gives the LLM |
 |---|---|
 | **Normal RAG** (baseline) | The top *k* = 5 of the top 20 retrieved chunks, unchecked. |
+| **Similarity dedup** (baseline) | Goes through the top 20 in rank order and skips a chunk whose MiniLM cosine to any kept chunk is ≥ 0.6, until 5 are kept. No NLI, no warnings. |
 | **My tool (filter)** | Goes through the top 20 in rank order until 5 are kept. Removes near-duplicates; keeps both sides of a contradiction and raises a warning. |
 | **My tool + voting** | Same filter, but removed duplicates count as **votes** for the chunk they repeat. In a contradiction, the side backed by more chunks wins and the other is dropped. Freed slots go to lower-ranked chunks. |
 
-### 2.1 Pairwise judge (`judge` in `my_tool/conflict_filter.py`)
+### 2.1 Similarity-dedup baseline (`sim_dedup` in `normal_rag/rag.py`)
+
+Plain near-duplicate removal with the same paragraph threshold as the filter (`SIM_DEDUP = 0.6`, equal to
+`PARA_SIM`), refilling from ranks 6–20 in the same way. It isolates what the NLI step adds over removing
+duplicates alone. It cannot tell a changed number from a copy, so a contradicting chunk with cosine ≥ 0.6 to a kept
+chunk is removed as a duplicate. (The "similarity-only" rule in 4.1 is the same test applied to single pairs.)
+
+### 2.2 Pairwise judge (`judge` in `my_tool/conflict_filter.py`)
 
 For a new chunk B compared with an already kept chunk A:
 
 1. **Paragraph similarity.** Cosine similarity of the MiniLM vectors. If below **0.6**, the verdict is *different*.
 2. **Sentence matching.** Each sentence of B is matched to its most similar sentence in A (MiniLM).
-   An identical sentence counts as *covered*. A pair with similarity ≥ **0.7** (tuned) is sent to the NLI model.
+   An identical sentence counts as *covered*. A pair with similarity ≥ **0.8** (tuned) is sent to the NLI model.
 3. **NLI** (`cross-encoder/nli-deberta-v3-base`) on each matched pair:
    - P(contradiction) ≥ **0.5** (tuned) for any pair → verdict *contradicting*;
    - P(entailment) ≥ 0.5 → the sentence counts as *covered*.
 4. If ≥ **80 %** of B's sentences are covered → *similar* (duplicate), otherwise *different*.
 
-### 2.2 Filter (`filter_rag`)
+### 2.3 Filter (`filter_rag`)
 
 Chunks are taken in rank order: *different* from every kept chunk → keep; *contradicting* any kept chunk → keep both
 and warn; *similar* to a kept chunk → remove. Stops when 5 chunks are kept.
 
-### 2.3 Filter + voting (`filter_vote`)
+### 2.4 Filter + voting (`filter_vote`)
 
 1. Process **all** top-20 chunks in rank order. A duplicate is not kept but adds **1 vote** to the chunk it repeats.
    A chunk that repeats one chunk and contradicts another votes for the one it repeats.
@@ -68,10 +76,15 @@ No LLM and no human takes part in the vote: the decisions come only from MiniLM 
     Half the selected paragraphs copy the **true** version ("copies TRUE"), half copy the **contradicting** version
     ("copies CONTRA", meaning the lie is the majority).
   - Noisy corpus: **46,107 passages**. The clean corpus holds only the original paragraphs.
+  - **Noise level** (`--noise X`, default 0.4): the share of unique paragraphs that get a contradiction and two copies.
+    If fewer paragraphs succeed than the target, all that succeed are used; the level reached is printed and written
+    in the results file. Levels other than 0.4 add a suffix to every output and cache file
+    (for example `--noise 0.1` → `data/noisy_corpus_n10.jsonl`, `results/results_smoke_n10.md`).
 - **Retriever.** `sentence-transformers/all-MiniLM-L6-v2` + FAISS inner-product index, top 20.
 - **Generator.** `Qwen/Qwen2.5-0.5B-Instruct`, greedy decoding, max 16 new tokens, prompt: *"Answer the question using only the passages. Reply with the short answer only."*
 - **Threshold tuning.** Grid search over sentence-match similarity {0.5, 0.6, 0.7, 0.8} × NLI probability
-  {0.5, 0.7, 0.9} on 50 held-out questions (250 labelled pairs), maximising macro-F1.
+  {0.5, 0.7, 0.9} on 50 held-out questions (250 labelled pairs), maximising macro-F1. The chosen values are saved to
+  `data/tuned_params.json`, which `ask.py`, `test_cases.py` and the demo UI load (fallback: match 0.7, NLI 0.5).
 - **Test set.** Smoke run: 20 questions (10 noisy + 10 other). Full run: 300 questions (150 + 150).
 - **Metrics.** Pairwise macro-F1 (filter alone); exact match (EM) and token F1 (end to end); counts of flagged
   questions, true flags and false alarms; what reached the LLM (truth only / both / lie only / neither);
@@ -79,45 +92,76 @@ No LLM and no human takes part in the vote: the decisions come only from MiniLM 
 
 ## 4. Results
 
-> **Status.** The latest results come from the **smoke run (20 test questions)**, `results/results_smoke.md`,
-> which compares all three systems. The full 300-question run with voting has not been completed yet. The earlier
-> full run (filter only, without voting) is summarised in 4.4.
+All numbers below are copied from the **full run: 300 test questions, noise 40 %** (`results/results.md`,
+`results/summary.json`). Paper figures and LaTeX tables are in `results/figures/`. Only the 40 % level has been run
+at full size so far; the noise-level comparison (fig. 3) needs the 10 / 30 / 50 % runs.
 
-### 4.1 Filter alone: pairwise classification (50 labelled test pairs)
+### 4.1 Filter alone: pairwise classification (750 labelled test pairs)
 
-| Class | Filter P | Filter R | Filter F1 | Similarity-only F1 |
+| Class | Judge P | Judge R | Judge F1 | Similarity-only F1 |
 |---|---|---|---|---|
-| similar | 1.000 | 0.950 | 0.974 | 0.656 |
-| contradicting | 1.000 | 1.000 | **1.000** | 0.000 |
-| different | 0.909 | 1.000 | 0.952 | 0.947 |
-| **Macro** | | | **0.976** | **0.534** |
+| similar | 0.936 | 0.977 | 0.956 | 0.659 |
+| contradicting | 1.000 | 0.910 | **0.953** | 0.000 |
+| different | 0.915 | 1.000 | 0.955 | 0.959 |
+| **Macro** | | | **0.955** | **0.539** |
 
-The similarity-only baseline (paragraph cosine ≥ 0.6 → duplicate) cannot detect contradictions: it treats a changed
-number as a duplicate.
+Tuned thresholds: sentence match ≥ 0.8, NLI ≥ 0.5 (tuning macro-F1 0.980, fig. 8). The similarity-only rule
+(paragraph cosine ≥ 0.6 → duplicate) cannot detect contradictions: it treats a changed number as a duplicate.
+The judge never called a non-contradiction "contradicting" (precision 1.000); 20 of 300 contradictions were missed
+as duplicates.
 
-### 4.2 End to end (smoke run, 20 questions)
+### 4.2 End to end (300 questions)
 
-| Corpus | System | EM | F1 | Flagged | True flags | False alarms |
-|---|---|---|---|---|---|---|
-| clean | Normal RAG | 20.0 | 40.7 | – | – | – |
-| clean | My tool (filter) | 20.0 | 40.7 | 1 | 0 | 1 |
-| clean | My tool + voting | 20.0 | 40.7 | 4 | 0 | 4 |
-| noisy | Normal RAG | 5.0 | 22.5 | – | – | – |
-| noisy | My tool (filter) | 15.0 | 31.0 | 16 | 16 | 0 |
-| noisy | My tool + voting | **20.0** | **32.8** | 20 | 20 | 0 |
+| Corpus | System | EM | F1 | Flagged | True flags | False alarms | s/question |
+|---|---|---|---|---|---|---|---|
+| clean | Normal RAG | 36.7 | 49.6 | – | – | – | 6.19 |
+| clean | Similarity dedup | 37.0 | 49.3 | – | – | – | 5.88 |
+| clean | My tool (filter) | 36.7 | 49.6 | 9 | 0 | 9 | 6.35 |
+| clean | My tool + voting | 36.7 | 49.6 | 34 | 0 | 34 | 6.94 |
+| noisy | Normal RAG | 25.3 | 37.6 | – | – | – | 5.76 |
+| noisy | Similarity dedup | 28.0 | 40.5 | – | – | – | 5.43 |
+| noisy | My tool (filter) | 24.0 | 36.4 | 212 | 211 | 1 | 6.29 |
+| noisy | My tool + voting | 26.0 | 37.4 | 294 | 294 | 0 | 7.74 |
 
-**What reached the LLM** (the 10 noisy questions, noisy corpus):
+296 of the 300 noisy-corpus questions had a real conflict in their top 20.
+
+**EM by question group** (noisy corpus):
+
+| Group | n | Normal RAG | Similarity dedup | My tool (filter) | My tool + voting |
+|---|---|---|---|---|---|
+| noisy (copies TRUE) | 75 | 44.0 | 41.3 | 36.0 | 38.7 |
+| noisy (copies CONTRA) | 75 | 6.7 | 10.7 | 8.0 | 6.7 |
+| other | 150 | 25.3 | 30.0 | 26.0 | 29.3 |
+
+**What reached the LLM** (the 150 noisy questions, noisy corpus):
 
 | Group | System | Truth only | Both | Lie only | Neither |
 |---|---|---|---|---|---|
-| copies TRUE (5) | Normal RAG | 0 | 3 | 0 | 2 |
-| copies TRUE (5) | My tool (filter) | 0 | 3 | 0 | 2 |
-| copies TRUE (5) | My tool + voting | **3** | 0 | 0 | 2 |
-| copies CONTRA (5) | Normal RAG | 0 | 4 | 0 | 1 |
-| copies CONTRA (5) | My tool + voting | 0 | 0 | **4** | 1 |
+| copies TRUE (75) | Normal RAG | 9 | 53 | 0 | 13 |
+| copies TRUE (75) | Similarity dedup | 58 | 0 | 7 | 10 |
+| copies TRUE (75) | My tool (filter) | 9 | 53 | 1 | 12 |
+| copies TRUE (75) | My tool + voting | **63** | 3 | 1 | 8 |
+| copies CONTRA (75) | Normal RAG | 0 | 50 | 9 | 16 |
+| copies CONTRA (75) | Similarity dedup | 8 | 0 | 50 | 17 |
+| copies CONTRA (75) | My tool (filter) | 0 | 50 | 11 | 14 |
+| copies CONTRA (75) | My tool + voting | 0 | 2 | **62** | 11 |
 
-**McNemar (noisy corpus).** Normal vs filter: 0 / 2 discordant, p = 0.50. Normal vs voting: 0 / 3, p = 0.25.
-With 20 questions **none of the differences is statistically significant**.
+**McNemar's exact test** (noisy corpus; A right & B wrong / B right & A wrong):
+
+| A vs B | Discordant | p |
+|---|---|---|
+| Normal RAG vs Similarity dedup | 18 / 26 | 0.291 |
+| Normal RAG vs My tool (filter) | 8 / 4 | 0.388 |
+| Normal RAG vs My tool + voting | 14 / 16 | 0.856 |
+| Similarity dedup vs My tool (filter) | 30 / 18 | 0.111 |
+| Similarity dedup vs My tool + voting | 21 / 15 | 0.405 |
+| My tool (filter) vs My tool + voting | 13 / 19 | 0.377 |
+
+On the clean corpus, filter and voting give exactly the same answers as Normal RAG (0 discordant questions).
+**None of the end-to-end differences is statistically significant.**
+
+**LLM accuracy by what it received** (150 noisy questions × 4 systems, fig. 7): EM 46 % with the true version only
+(n = 147), 30 % with both versions (n = 211), 1 % with the fake version only (n = 141), 11 % with neither (n = 101).
 
 ### 4.3 Worked examples (reproducible in the demo UI)
 
@@ -129,29 +173,24 @@ With 20 questions **none of the differences is statistically significant**.
 | When did the torch arrive in Dar es Salaam? | April 13 ✓ | April 13 ✓ | The fake "April 17" was dropped, but the LLM was already right. |
 | Montevideo population, 2004 census | ✗ | 1,987,106 ✗ (the lie) | The lie had more copies, so voting backed the fake. |
 
-### 4.4 Earlier full run (300 questions, filter **without** voting)
-
-| | Normal RAG | My tool (filter) |
-|---|---|---|
-| EM, clean corpus | 36.7 | 36.7 |
-| EM, noisy corpus | 25.3 | 24.0 (McNemar p = 0.39) |
-| Filter-alone macro-F1 | 0.54 (similarity only) | 0.955 |
-| Correct warnings (noisy) | – | 211 of 212 |
-
-Without voting, the filter detects conflicts very well but does not improve the answers: it keeps both the truth
-and the lie, and the LLM never sees the warning. This result motivated the voting step.
-
 ## 5. Findings and limitations
 
 - **Detection works.** MiniLM + NLI separates duplicates, contradictions and unrelated chunks far better than
-  similarity alone (macro-F1 0.976 against 0.534 on the smoke test pairs; 0.955 against 0.54 in the earlier full run).
-- **Voting changes what the LLM reads.** When the truth is the majority, the LLM gets the truth only; Normal RAG
-  gives it both versions. Removing duplicates also frees slots for lower-ranked chunks, which sometimes hold the answer.
-- **Voting follows the majority.** When the lie has more copies, voting removes the truth.
+  similarity alone (macro-F1 0.955 against 0.539 on 750 test pairs), with no false "contradicting" verdicts.
+- **Warnings are accurate on noisy data.** Voting warned on 294 noisy-corpus questions, all with a real conflict.
+  On the clean corpus it raised 34 false alarms (filter: 9) out of 300.
+- **Voting changes what the LLM reads.** When the truth is the majority, voting gives the LLM the truth only in
+  63 of 75 questions; Normal RAG does so in 9 (it gives both versions in 53).
+- **Removing the lie helps the LLM when the truth stays.** The LLM is right 46 % of the time with the true version
+  only, against 30 % with both versions.
+- **Voting follows the majority.** When the lie has more copies, voting gives the LLM the lie only (62 of 75).
+- **No significant end-to-end gain.** On 300 questions, no system's exact match differs significantly from
+  another's (all McNemar p ≥ 0.11). Plain similarity dedup has the highest noisy EM (28.0) but is not significantly
+  better either. No system harms the clean corpus.
 - **The NLI model misses some changed numbers** (for example "completed in 1889" against "1901", and "1789" against
-  "1790"). The two versions are then treated as duplicates, and the real one can be removed.
+  "1790"); 20 of 300 contradicting test pairs were judged duplicates.
 - **Small generator.** Qwen 0.5B reaches only 36.7 % EM on the clean corpus, which caps the possible gain.
-- **No significance yet.** The voting results come from 20 questions; the 300-question run is needed.
+- **One noise level.** The full run covers 40 % noise only.
 - **Synthetic noise.** Contradictions are numeric edits of SQuAD paragraphs, not natural misinformation.
 
 ## 6. How to run
@@ -160,14 +199,20 @@ Python 3.11 on CPU. About 3–5 GB of free disk space for the models and about 4
 
 ```bash
 pip install -r requirements.txt
-python test_cases.py          # ~1 min: hand-written cases, all three systems
-python main.py --smoke        # ~10 min: builds data/ and runs 20 test questions -> results/results_smoke.md
-python main.py                # ~2 h: 300 test questions -> results/results.md
+python test_cases.py          # ~1 min: hand-written cases (normal RAG, filter, filter + voting)
+python main.py --smoke        # ~13 min: builds data/ and runs 20 test questions, 4 systems -> results/results_smoke.md
+python main.py --smoke --noise 0.1   # same at 10 % noise -> results/results_smoke_n10.md (0.4 files untouched)
+python main.py                # ~2.5 h: 300 test questions -> results/results.md
+python main.py --noise 0.1    # full run at 10 % noise -> results/results_n10.md (also 0.3, 0.5 -> _n30, _n50)
+python run_all.py             # all four full runs (40, 10, 30, 50 % noise, ~9-10 h, keeps the PC awake) + figures
+python make_figures.py        # paper figures + tables from results/summary*.json -> results/figures/
+                              # (add --smoke to either for the 20-question versions)
 python ask.py "When did the torch arrive in Dar es Salaam?"   # one question, all three systems, in the terminal
 python ui/app.py              # demo web page at http://localhost:8000 (needs data/ from main.py)
 ```
 
-On Windows, run `$env:PYTHONIOENCODING="utf-8"` first if you get a `UnicodeEncodeError`.
+On Windows, run `$env:PYTHONIOENCODING="utf-8"` first if you get a `UnicodeEncodeError`, and keep the PC from
+sleeping during long runs (`powercfg /change standby-timeout-ac 0`).
 
 ### Demo UI
 
@@ -185,13 +230,16 @@ seen by the tool.
 
 ```
 main.py                     full experiment: data, noisy benchmark, tuning, evaluation, report, graphs
-normal_rag/rag.py           baseline RAG + shared parts (embedding, FAISS retrieval, Qwen generation)
+normal_rag/rag.py           baseline RAG, similarity-dedup baseline + shared parts (embedding, FAISS retrieval, Qwen generation)
 my_tool/conflict_filter.py  judge(), filter_rag() (filter), filter_vote() (filter + voting)
 test_cases.py               hand-written test cases (Moon / Eiffel Tower / Louvre)
 ask.py                      ask one question to all three systems (terminal)
 ui/app.py                   one-page demo web UI (HTML + CSS served by Python)
+run_all.py                  runs main.py at several noise levels, then make_figures.py
+make_figures.py             paper figures (PNG 300 dpi + PDF) and tables (Markdown + LaTeX)
 plan.txt                    short run guide
-results/                    results_smoke.md, graphs, predictions, logs, test case output
+results/                    results*.md, summary*.json (all numbers), predictions, graphs, logs
+results/figures/            paper figures and tables (figures_smoke/ for the smoke runs)
 data/                       generated by main.py (not in the repository; 121 MB)
 ```
 

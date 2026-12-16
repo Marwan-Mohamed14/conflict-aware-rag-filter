@@ -1,6 +1,7 @@
-Device: CPU | smoke
+Device: CPU | smoke | noise 40%
 98169 rows -> 20958 unique paragraphs (103325 sentences), 97832 unique questions
 Qualifying paragraphs: 11344 (54.1%), selected 8383 (40.0%)
+Noise level: target 40% (8383 paragraphs), reached 40.0%
 Saved data/clean_corpus.jsonl (20958) and data/noisy_corpus.jsonl (46107)
 
 === 5 examples of each type ===
@@ -64,12 +65,14 @@ DIFFERENT (Middle_Ages):
 DIFFERENT (2008_Summer_Olympics_torch_relay):
   A: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The relay began at the grand termina
   B: The 2008 Summer Olympics torch relay was run from March 24 until August 8, 2008, prior to the 2008 Summer Olym
-Tuned on 250 pairs (66s): sentence match >= 0.7, NLI prob >= 0.5 (macro-F1 0.950)
+Tuned on 250 pairs (82s): sentence match >= 0.7, NLI prob >= 0.5 (macro-F1 0.950)
 Filter-alone macro-F1: filter 0.976 | similarity-only 0.534 (50 pairs)
-  clean/normal: 20/20 EM=0.200 (244s elapsed)
-  clean/filter: 20/20 EM=0.200 (249s elapsed)
-  clean/vote: 20/20 EM=0.200 (274s elapsed)
-  noisy/normal: 20/20 EM=0.050 (394s elapsed)
-  noisy/filter: 20/20 EM=0.150 (477s elapsed)
-  noisy/vote: 20/20 EM=0.200 (627s elapsed)
-Saved results/results_smoke.md, em_f1_smoke.png, confusion_smoke.png, predictions_smoke.jsonl. Total 10.5 min
+  clean/normal: 20/20 EM=0.200 (271s elapsed)
+  clean/simdedup: 20/20 EM=0.200 (397s elapsed)
+  clean/filter: 20/20 EM=0.200 (403s elapsed)
+  clean/vote: 20/20 EM=0.200 (426s elapsed)
+  noisy/normal: 20/20 EM=0.050 (547s elapsed)
+  noisy/simdedup: 20/20 EM=0.150 (662s elapsed)
+  noisy/filter: 20/20 EM=0.150 (744s elapsed)
+  noisy/vote: 20/20 EM=0.200 (882s elapsed)
+Saved results/results_smoke.md, summary_smoke.json, em_f1_smoke.png, confusion_smoke.png, predictions_smoke.jsonl. Total 14.7 min

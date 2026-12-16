@@ -1,0 +1,166 @@
+Device: CPU | full run | noise 40%
+98169 rows -> 20958 unique paragraphs (103325 sentences), 97832 unique questions
+Qualifying paragraphs: 11344 (54.1%), selected 8383 (40.0%)
+Noise level: target 40% (8383 paragraphs), reached 40.0%
+Saved data/clean_corpus.jsonl (20958) and data/noisy_corpus.jsonl (46107)
+
+=== 5 examples of each type ===
+
+Q: How many pages had Darwin's sketch grown to in 1844?  | gold: 230-page -> contra: 141-page
+  ORIGINAL     : Darwin began correspondence about his theorising with the botanist Joseph Dalton Hooker in January 1844, and by July had rounded out his "sketch" into a 230-pag
+  CONTRADICTING: Darwin began correspondence about his theorising with the botanist Joseph Dalton Hooker in January 1844, and by July had rounded out his "sketch" into a 141-pag
+
+Q: According to the census survey carried out between 15 June and 31 July 2004, what was Montevideo's population?  | gold: 1,325,968 persons -> contra: 1,987,106 persons
+  ORIGINAL     : According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,325,968 persons, compared to Uruguay's total popul
+  CONTRADICTING: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,987,106 persons, compared to Uruguay's total popul
+
+Q: When did Hua Tuo die?  | gold: 208 AD -> contra: 122 AD
+  ORIGINAL     : 208 AD), he used anesthesia to numb his patients' pain and prescribed a rubbing ointment that allegedly sped the process of healing surgical wounds.
+  CONTRADICTING: 122 AD), he used anesthesia to numb his patients' pain and prescribed a rubbing ointment that allegedly sped the process of healing surgical wounds.
+
+Q: During what period did Constantine VII reign?  | gold: 913–959 -> contra: 615–676
+  ORIGINAL     : 913–959), members of the Macedonian dynasty.
+  CONTRADICTING: 615–676), members of the Macedonian dynasty.
+
+Q: When did the torch arrive in Dar es Salaam?  | gold: April 13 -> contra: April 17
+  ORIGINAL     : Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13.
+  CONTRADICTING: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 17.
+
+SIMILAR (copies TRUE), 3 -> 2 sentences
+  base: Darwin continued to research and extensively revise his theory while focusing on his main work of publishing the scientific results of the B
+  copy: Darwin continued to research and extensively revise his theory while focusing on his main work of publishing the scientific results of the B
+
+SIMILAR (copies CONTRA), 8 -> 7 sentences
+  base: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,987,106 persons, compared to U
+  copy: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,987,106 persons, compared to U
+
+SIMILAR (copies TRUE), 12 -> 11 sentences
+  base: Han-era medical physicians believed that the human body was subject to the same forces of nature that governed the greater universe, namely 
+  copy: Han-era medical physicians believed that the human body was subject to the same forces of nature that governed the greater universe, namely 
+
+SIMILAR (copies CONTRA), 14 -> 13 sentences
+  base: In Eastern Europe, Byzantium revived its fortunes under Emperor Basil I (r. 867–886) and his successors Leo VI (r. 886–912) and Constantine 
+  copy: In Eastern Europe, Byzantium revived its fortunes under Emperor Basil I (r. By 1018, the last Bulgarian nobles had surrendered to the Byzant
+
+SIMILAR (copies TRUE), 5 -> 4 sentences
+  base: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The relay began at the grand terminal of the TAZARA Railway, which
+  copy: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The only noted instance of protest was Nobel Peace Prize laureate 
+
+DIFFERENT (On_the_Origin_of_Species):
+  A: Darwin continued to research and extensively revise his theory while focusing on his main work of publishing t
+  B: On the Origin of Species, published on 24 November 1859, is a work of scientific literature by Charles Darwin 
+
+DIFFERENT (Montevideo):
+  A: According to the census survey carried out between 15 June and 31 July 2004, Montevideo had a population of 1,
+  B: It is classified as a Beta World City, ranking seventh in Latin America and 73rd in the world. Described as a 
+
+DIFFERENT (Han_dynasty):
+  A: Han-era medical physicians believed that the human body was subject to the same forces of nature that governed
+  B: The Han dynasty (Chinese: 漢朝; pinyin: Hàn cháo) was the second imperial dynasty of China, preceded by the Qin 
+
+DIFFERENT (Middle_Ages):
+  A: In Eastern Europe, Byzantium revived its fortunes under Emperor Basil I (r. 867–886) and his successors Leo VI
+  B: In European history, the Middle Ages or medieval period lasted from the 5th to the 15th century. It began with
+
+DIFFERENT (2008_Summer_Olympics_torch_relay):
+  A: Tanzania: Dar es Salaam was the torch's only stop in Africa, on April 13. The relay began at the grand termina
+  B: The 2008 Summer Olympics torch relay was run from March 24 until August 8, 2008, prior to the 2008 Summer Olym
+Tuned on 250 pairs (57s): sentence match >= 0.8, NLI prob >= 0.5 (macro-F1 0.980)
+Filter-alone macro-F1: filter 0.955 | similarity-only 0.539 (750 pairs)
+  clean/normal: 25/300 EM=0.320 (416s elapsed)
+  clean/normal: 50/300 EM=0.400 (598s elapsed)
+  clean/normal: 75/300 EM=0.427 (757s elapsed)
+  clean/normal: 100/300 EM=0.430 (920s elapsed)
+  clean/normal: 125/300 EM=0.440 (1071s elapsed)
+  clean/normal: 150/300 EM=0.447 (1213s elapsed)
+  clean/normal: 175/300 EM=0.400 (1356s elapsed)
+  clean/normal: 200/300 EM=0.405 (1491s elapsed)
+  clean/normal: 225/300 EM=0.382 (1664s elapsed)
+  clean/normal: 250/300 EM=0.388 (1812s elapsed)
+  clean/normal: 275/300 EM=0.385 (1954s elapsed)
+  clean/normal: 300/300 EM=0.367 (2083s elapsed)
+  clean/simdedup: 25/300 EM=0.320 (2188s elapsed)
+  clean/simdedup: 50/300 EM=0.360 (2327s elapsed)
+  clean/simdedup: 75/300 EM=0.400 (2452s elapsed)
+  clean/simdedup: 100/300 EM=0.380 (2573s elapsed)
+  clean/simdedup: 125/300 EM=0.408 (2683s elapsed)
+  clean/simdedup: 150/300 EM=0.427 (2811s elapsed)
+  clean/simdedup: 175/300 EM=0.383 (2896s elapsed)
+  clean/simdedup: 200/300 EM=0.380 (3002s elapsed)
+  clean/simdedup: 225/300 EM=0.364 (3120s elapsed)
+  clean/simdedup: 250/300 EM=0.376 (3218s elapsed)
+  clean/simdedup: 275/300 EM=0.382 (3324s elapsed)
+  clean/simdedup: 300/300 EM=0.370 (3423s elapsed)
+  clean/filter: 25/300 EM=0.320 (3426s elapsed)
+  clean/filter: 50/300 EM=0.400 (3432s elapsed)
+  clean/filter: 75/300 EM=0.427 (3441s elapsed)
+  clean/filter: 100/300 EM=0.430 (3446s elapsed)
+  clean/filter: 125/300 EM=0.440 (3450s elapsed)
+  clean/filter: 150/300 EM=0.447 (3454s elapsed)
+  clean/filter: 175/300 EM=0.400 (3457s elapsed)
+  clean/filter: 200/300 EM=0.405 (3462s elapsed)
+  clean/filter: 225/300 EM=0.382 (3467s elapsed)
+  clean/filter: 250/300 EM=0.388 (3472s elapsed)
+  clean/filter: 275/300 EM=0.385 (3477s elapsed)
+  clean/filter: 300/300 EM=0.367 (3481s elapsed)
+  clean/vote: 25/300 EM=0.320 (3508s elapsed)
+  clean/vote: 50/300 EM=0.400 (3521s elapsed)
+  clean/vote: 75/300 EM=0.427 (3569s elapsed)
+  clean/vote: 100/300 EM=0.430 (3606s elapsed)
+  clean/vote: 125/300 EM=0.440 (3618s elapsed)
+  clean/vote: 150/300 EM=0.447 (3637s elapsed)
+  clean/vote: 175/300 EM=0.400 (3660s elapsed)
+  clean/vote: 200/300 EM=0.405 (3673s elapsed)
+  clean/vote: 225/300 EM=0.382 (3685s elapsed)
+  clean/vote: 250/300 EM=0.388 (3699s elapsed)
+  clean/vote: 275/300 EM=0.385 (3711s elapsed)
+  clean/vote: 300/300 EM=0.367 (3735s elapsed)
+  noisy/normal: 25/300 EM=0.240 (3874s elapsed)
+  noisy/normal: 50/300 EM=0.220 (4013s elapsed)
+  noisy/normal: 75/300 EM=0.253 (4157s elapsed)
+  noisy/normal: 100/300 EM=0.240 (4310s elapsed)
+  noisy/normal: 125/300 EM=0.264 (4455s elapsed)
+  noisy/normal: 150/300 EM=0.253 (4589s elapsed)
+  noisy/normal: 175/300 EM=0.229 (4710s elapsed)
+  noisy/normal: 200/300 EM=0.245 (4820s elapsed)
+  noisy/normal: 225/300 EM=0.240 (4970s elapsed)
+  noisy/normal: 250/300 EM=0.260 (5069s elapsed)
+  noisy/normal: 275/300 EM=0.262 (5179s elapsed)
+  noisy/normal: 300/300 EM=0.253 (5279s elapsed)
+  noisy/simdedup: 25/300 EM=0.240 (5404s elapsed)
+  noisy/simdedup: 50/300 EM=0.260 (5528s elapsed)
+  noisy/simdedup: 75/300 EM=0.280 (5655s elapsed)
+  noisy/simdedup: 100/300 EM=0.260 (5783s elapsed)
+  noisy/simdedup: 125/300 EM=0.272 (5912s elapsed)
+  noisy/simdedup: 150/300 EM=0.260 (6045s elapsed)
+  noisy/simdedup: 175/300 EM=0.246 (6145s elapsed)
+  noisy/simdedup: 200/300 EM=0.260 (6252s elapsed)
+  noisy/simdedup: 225/300 EM=0.253 (6378s elapsed)
+  noisy/simdedup: 250/300 EM=0.276 (6507s elapsed)
+  noisy/simdedup: 275/300 EM=0.284 (6607s elapsed)
+  noisy/simdedup: 300/300 EM=0.280 (6684s elapsed)
+  noisy/filter: 25/300 EM=0.160 (6794s elapsed)
+  noisy/filter: 50/300 EM=0.180 (6874s elapsed)
+  noisy/filter: 75/300 EM=0.240 (6967s elapsed)
+  noisy/filter: 100/300 EM=0.220 (7053s elapsed)
+  noisy/filter: 125/300 EM=0.240 (7117s elapsed)
+  noisy/filter: 150/300 EM=0.220 (7189s elapsed)
+  noisy/filter: 175/300 EM=0.211 (7237s elapsed)
+  noisy/filter: 200/300 EM=0.230 (7260s elapsed)
+  noisy/filter: 225/300 EM=0.227 (7303s elapsed)
+  noisy/filter: 250/300 EM=0.244 (7352s elapsed)
+  noisy/filter: 275/300 EM=0.247 (7385s elapsed)
+  noisy/filter: 300/300 EM=0.240 (7415s elapsed)
+  noisy/vote: 25/300 EM=0.320 (7581s elapsed)
+  noisy/vote: 50/300 EM=0.280 (7759s elapsed)
+  noisy/vote: 75/300 EM=0.280 (7936s elapsed)
+  noisy/vote: 100/300 EM=0.260 (8110s elapsed)
+  noisy/vote: 125/300 EM=0.240 (8281s elapsed)
+  noisy/vote: 150/300 EM=0.227 (8457s elapsed)
+  noisy/vote: 175/300 EM=0.217 (8583s elapsed)
+  noisy/vote: 200/300 EM=0.240 (8694s elapsed)
+  noisy/vote: 225/300 EM=0.240 (8824s elapsed)
+  noisy/vote: 250/300 EM=0.260 (8936s elapsed)
+  noisy/vote: 275/300 EM=0.265 (9044s elapsed)
+  noisy/vote: 300/300 EM=0.260 (9140s elapsed)
+Saved results/results.md, summary.json, em_f1.png, confusion.png, predictions.jsonl. Total 152.4 min

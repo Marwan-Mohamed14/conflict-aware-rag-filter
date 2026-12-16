@@ -42,6 +42,28 @@ def normal_rag(top, k=KEEP):
     return top[:k]
 
 
+SIM_DEDUP = 0.6   # same value as PARA_SIM in my_tool/conflict_filter.py (not imported: circular import)
+
+
+def sim_dedup(cands, k=KEEP):
+    """Similarity-dedup baseline (no NLI): go through the top 20 in rank order and skip a passage
+    if its cosine to any kept passage is >= SIM_DEDUP; stop when k are kept.
+    cands: list of (pid, text, vector, tag) in rank order. Returns kept pids, [] (no warnings), log lines."""
+    kept, log = [], []
+    for r in range(len(cands)):
+        if len(kept) == k:
+            break
+        pid, text, vec, tag = cands[r]
+        sims = [float(cands[j][2] @ vec) for j in kept]
+        if sims and max(sims) >= SIM_DEDUP:
+            j = kept[int(np.argmax(sims))]
+            dec = f"REMOVED (similarity {max(sims):.2f} to #{j+1})"
+        else:
+            kept.append(r); dec = "kept"
+        log.append(f"  #{r+1:<2d} {tag:22s} -> {dec}")
+    return [cands[j][0] for j in kept], [], log
+
+
 _gen_cache = {}
 def generate(question, texts):
     """Same prompt for both systems. Cached when the passages are identical (greedy = deterministic).

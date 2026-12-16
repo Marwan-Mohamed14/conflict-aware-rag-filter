@@ -2,7 +2,9 @@
 
 Run: `python main.py --smoke` (20 questions), then `python main.py` (300). This file is from the SMOKE run.
 
-Hardware: CPU only. Generator: Qwen/Qwen2.5-0.5B-Instruct (greedy). Total runtime: 10.4 min.
+**Noise level: 40%** of unique paragraphs targeted (8383); reached 8383 = 40.0%.
+
+Hardware: CPU only. Generator: Qwen/Qwen2.5-0.5B-Instruct (greedy). Total runtime: 14.7 min.
 
 ## Data and benchmark
 
@@ -54,25 +56,27 @@ Similarity-only rule: paragraph sim >= 0.6 -> similar (removed), else different.
 
 | corpus | system | EM | F1 | flagged Qs | true flags | false alarms | Qs with real conflict in top-20 | s/question |
 |---|---|---|---|---|---|---|---|---|
-| clean | Normal RAG | 20.0 | 40.7 | - | - | - | 0 | 7.34 |
-| clean | My tool (filter) | 20.0 | 40.7 | 1 | 0 | 1 | 0 | 7.58 |
-| clean | My tool + voting | 20.0 | 40.7 | 4 | 0 | 4 | 0 | 8.53 |
-| noisy | Normal RAG | 5.0 | 22.5 | - | - | - | 20 | 6.70 |
-| noisy | My tool (filter) | 15.0 | 31.0 | 16 | 16 | 0 | 20 | 7.62 |
-| noisy | My tool + voting | 20.0 | 32.8 | 20 | 20 | 0 | 20 | 8.49 |
+| clean | Normal RAG | 20.0 | 40.7 | - | - | - | 0 | 7.94 |
+| clean | Similarity dedup | 20.0 | 36.8 | - | - | - | 0 | 8.80 |
+| clean | My tool (filter) | 20.0 | 40.7 | 1 | 0 | 1 | 0 | 8.23 |
+| clean | My tool + voting | 20.0 | 40.7 | 4 | 0 | 4 | 0 | 9.04 |
+| noisy | Normal RAG | 5.0 | 22.5 | - | - | - | 20 | 6.72 |
+| noisy | Similarity dedup | 15.0 | 31.2 | - | - | - | 20 | 6.14 |
+| noisy | My tool (filter) | 15.0 | 31.0 | 16 | 16 | 0 | 20 | 7.83 |
+| noisy | My tool + voting | 20.0 | 32.8 | 20 | 20 | 0 | 20 | 8.90 |
 
 Seconds/question = retrieval + filter + generation (generation time reused when both systems send identical passages).
 
 ### EM by question group
 
-| corpus | group | n | normal EM | filter EM | vote EM |
-|---|---|---|---|---|---|
-| clean | noisy (copies TRUE) | 5 | 20.0 | 20.0 | 20.0 |
-| clean | noisy (copies CONTRA) | 5 | 40.0 | 40.0 | 40.0 |
-| clean | other | 10 | 10.0 | 10.0 | 10.0 |
-| noisy | noisy (copies TRUE) | 5 | 20.0 | 20.0 | 40.0 |
-| noisy | noisy (copies CONTRA) | 5 | 0.0 | 0.0 | 0.0 |
-| noisy | other | 10 | 0.0 | 20.0 | 20.0 |
+| corpus | group | n | normal EM | sim-dedup EM | filter EM | vote EM |
+|---|---|---|---|---|---|---|
+| clean | noisy (copies TRUE) | 5 | 20.0 | 20.0 | 20.0 | 20.0 |
+| clean | noisy (copies CONTRA) | 5 | 40.0 | 40.0 | 40.0 | 40.0 |
+| clean | other | 10 | 10.0 | 10.0 | 10.0 | 10.0 |
+| noisy | noisy (copies TRUE) | 5 | 20.0 | 40.0 | 20.0 | 40.0 |
+| noisy | noisy (copies CONTRA) | 5 | 0.0 | 0.0 | 0.0 | 0.0 |
+| noisy | other | 10 | 0.0 | 10.0 | 20.0 | 20.0 |
 
 ### What reached the LLM (noisy questions, noisy corpus)
 
@@ -81,9 +85,11 @@ For each noisy question: did the passages given to the LLM contain the TRUE vers
 | group | system | truth only | both | lie only | neither |
 |---|---|---|---|---|---|
 | noisy (copies TRUE) | Normal RAG | 0 | 3 | 0 | 2 |
+| noisy (copies TRUE) | Similarity dedup | 3 | 0 | 0 | 2 |
 | noisy (copies TRUE) | My tool (filter) | 0 | 3 | 0 | 2 |
 | noisy (copies TRUE) | My tool + voting | 3 | 0 | 0 | 2 |
 | noisy (copies CONTRA) | Normal RAG | 0 | 4 | 0 | 1 |
+| noisy (copies CONTRA) | Similarity dedup | 0 | 0 | 4 | 1 |
 | noisy (copies CONTRA) | My tool (filter) | 0 | 4 | 0 | 1 |
 | noisy (copies CONTRA) | My tool + voting | 0 | 0 | 4 | 1 |
 
@@ -91,11 +97,17 @@ For each noisy question: did the passages given to the LLM contain the TRUE vers
 
 | corpus | A vs B | A right, B wrong | B right, A wrong | p-value |
 |---|---|---|---|---|
+| clean | Normal RAG vs Similarity dedup | 0 | 0 | 1.0000 |
 | clean | Normal RAG vs My tool (filter) | 0 | 0 | 1.0000 |
 | clean | Normal RAG vs My tool + voting | 0 | 0 | 1.0000 |
+| clean | Similarity dedup vs My tool (filter) | 0 | 0 | 1.0000 |
+| clean | Similarity dedup vs My tool + voting | 0 | 0 | 1.0000 |
 | clean | My tool (filter) vs My tool + voting | 0 | 0 | 1.0000 |
+| noisy | Normal RAG vs Similarity dedup | 0 | 2 | 0.5000 |
 | noisy | Normal RAG vs My tool (filter) | 0 | 2 | 0.5000 |
 | noisy | Normal RAG vs My tool + voting | 0 | 3 | 0.2500 |
+| noisy | Similarity dedup vs My tool (filter) | 1 | 1 | 1.0000 |
+| noisy | Similarity dedup vs My tool + voting | 0 | 1 | 1.0000 |
 | noisy | My tool (filter) vs My tool + voting | 0 | 1 | 1.0000 |
 
 ## Traced examples (noisy corpus)
@@ -106,6 +118,7 @@ For each noisy question: did the passages given to the LLM contain the TRUE vers
 - Gold: ['25th Street']
 - Planted contradicting value: 37th Street (copies repeat TRUE)
 - Normal RAG top-5 labels: ['similar_true', 'original', 'similar_true', 'contradicting', 'original'] -> answer **24th Street** (EM 0)
+- Similarity dedup kept labels: ['similar_true', 'similar_true', 'original', 'similar_true', 'similar_true'] -> answer **25th Street** (EM 1)
 - Filter kept labels: ['similar_true', 'original', 'similar_true', 'contradicting', 'original'] -> answer **24th Street** (EM 0) + WARNING
 - Filter + voting kept labels: ['similar_true', 'original', 'similar_true', 'original', 'similar_true'] -> answer **25th Street** (EM 1) + WARNING
 
@@ -177,6 +190,7 @@ Voting log:
 - Gold: ['230-page']
 - Planted contradicting value: 141-page (copies repeat TRUE)
 - Normal RAG top-5 labels: ['original', 'contradicting', 'similar_true', 'similar_true', 'similar_contra'] -> answer **230** (EM 0)
+- Similarity dedup kept labels: ['original', 'similar_contra', 'original'] -> answer **230** (EM 0)
 - Filter kept labels: ['original', 'contradicting', 'similar_true', 'similar_true', 'similar_contra'] -> answer **230** (EM 0) + WARNING
 - Filter + voting kept labels: ['original', 'similar_contra', 'contradicting', 'original', 'original'] -> answer **230** (EM 0) + WARNING
 
@@ -232,6 +246,7 @@ Voting log:
 - Gold: ['April 13']
 - Planted contradicting value: April 17 (copies repeat TRUE)
 - Normal RAG top-5 labels: ['similar_true', 'original', 'contradicting', 'similar_true', 'similar_contra'] -> answer **April 13** (EM 1)
+- Similarity dedup kept labels: ['similar_true', 'similar_contra', 'original', 'similar_true', 'similar_contra'] -> answer **April 13** (EM 1)
 - Filter kept labels: ['similar_true', 'contradicting', 'similar_true', 'similar_contra', 'original'] -> answer **April 13** (EM 1) + WARNING
 - Filter + voting kept labels: ['similar_true', 'similar_contra', 'similar_contra', 'original', 'similar_true'] -> answer **April 13** (EM 1) + WARNING
 
@@ -299,6 +314,7 @@ Voting log:
 - Gold: ['1,325,968 persons']
 - Planted contradicting value: 1,987,106 persons (copies repeat CONTRA)
 - Normal RAG top-5 labels: ['similar_contra', 'similar_contra', 'original', 'contradicting', 'similar_contra'] -> answer **According to the census survey carried out between 15 June and 31** (EM 0)
+- Similarity dedup kept labels: ['similar_contra', 'contradicting', 'similar_contra', 'similar_contra', 'similar_contra'] -> answer **1,987,106** (EM 0)
 - Filter kept labels: ['similar_contra', 'original', 'contradicting', 'similar_contra', 'original'] -> answer **1,987,106** (EM 0) + WARNING
 - Filter + voting kept labels: ['similar_contra', 'similar_contra', 'contradicting', 'similar_contra', 'similar_contra'] -> answer **1,987,106** (EM 0) + WARNING
 

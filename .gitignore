@@ -12,5 +12,3 @@ venv/
 .vscode/
 .claude/
 
-# log of the interrupted full run
-results/log_full.txt
